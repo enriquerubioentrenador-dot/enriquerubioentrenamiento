@@ -301,7 +301,7 @@ footer .cn{text-transform:uppercase}
 <div id="app" class="hide">
   <div class="wrap" id="screen"></div>
   <div class="bar hide" id="bar"></div>
-  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 26 · 18/11 22:20</span></footer></div>
+  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 27 · 30/11 23:30</span></footer></div>
   <div id="toast"></div>
 </div>
 
@@ -687,7 +687,6 @@ function deltaOf(p,wv,rv){
   if(cw>pw)return {t:'▲ +'+f(cw-pw)+' kg',c:'up'};
   if(cw===pw&&cr>pr)return {t:'▲ +'+f(cr-pr)+(cr-pr===1?' rep':' reps')+'',c:'up'};
   if(cw===pw&&cr===pr)return {t:'= Igual',c:'eq'};
-  if(cw<pw&&cr>pr)return {t:'▲ +'+f(cr-pr)+(cr-pr===1?' rep':' reps'),c:'up'};
   return {t:'',c:''};
 }
 
