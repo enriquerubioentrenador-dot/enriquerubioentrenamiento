@@ -281,7 +281,7 @@ footer .cn{text-transform:uppercase}
       <div class="ban" style="margin:-16px -16px 14px">Antes de enviarlo</div>
       <ol class="tips">
         <li>En la hoja: <b>Compartir → Acceso general → Cualquier persona con el enlace → Lector</b>. Sin esto, la página no puede leerla.</li>
-        <li>Las pestañas deben llamarse <b>MESOCICLO</b> y <b>BLOQUE 1</b>, <b>BLOQUE 2</b>…</li>
+        <li>Las pestañas deben llamarse <b>MESOCICLO</b> (resumen) y <b>MESOCICLO 1</b>, <b>MESOCICLO 2</b>… (también vale BLOQUE 1, BLOQUE 2…)</li>
         <li>Los cambios de la hoja llegan a la página en menos de un minuto.</li>
       </ol>
       <div class="btns"><a class="btn ghost" id="demo" href="?demo=1" style="text-decoration:none">Ver demostración</a></div>
@@ -304,7 +304,7 @@ footer .cn{text-transform:uppercase}
 <div id="app" class="hide">
   <div class="wrap" id="screen"></div>
   <div class="bar hide" id="bar"></div>
-  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 31 · 03/12 23:15</span></footer></div>
+  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 33 · 03/12 23:40</span></footer></div>
   <div id="toast"></div>
 </div>
 
@@ -342,11 +342,11 @@ function parseBlock(g){
   for(var r=0;r<g.length&&bannerRow<0;r++){
     for(var c=0;c<g[r].length;c++){
       var t=clean(g[r][c]);
-      if(/BLOQUE\s*\d/i.test(t)&&t.indexOf('·')>-1){bannerRow=r;banner=t;break;}
+      if(/(BLOQUE|MESOCICLO)\s*\d/i.test(t)&&t.indexOf('·')>-1){bannerRow=r;banner=t;break;}
     }
   }
   var parts=banner.split('·').map(clean).filter(Boolean);
-  var bm=/BLOQUE\s*(\d+)/i.exec(banner);
+  var bm=/(?:BLOQUE|MESOCICLO)\s*(\d+)/i.exec(banner);
   var anchors=[],minR=1e9;
   g.forEach(function(row,ri){row.forEach(function(v,ci){
     var m=/^SESI[OÓ]N\s*(\d+)\s*[·•\-–]?\s*([A-Za-z])?/i.exec(clean(v));
@@ -438,25 +438,33 @@ async function readViaScript(id){
   var t=j.tabs||{};t.__name=j.name||'';return t;
 }
 async function loadAll(id){
-  var names=['MESOCICLO','BLOQUE 1','BLOQUE 2','BLOQUE 3','BLOQUE 4'];
-  var grids=null,docName='';
+  var NB=4,docName='',tabs=null;
+  var up=function(n){return String(n||'').replace(/\s+/g,' ').trim().toUpperCase();};
+  var cands=function(i){return ['MESOCICLO '+i,'BLOQUE '+i];};   /* nombre nuevo y nombre antiguo */
   if(WRITE_ID&&!DEMO){
-    try{var tabs=await readViaScript(id);docName=tabs.__name||'';grids=names.map(function(n){return tabs[n]||null;});}catch(e){grids=null;}
+    try{
+      var raw=await readViaScript(id);docName=raw.__name||'';tabs={};
+      Object.keys(raw).forEach(function(k){if(k!=='__name')tabs[up(k)]={grid:raw[k],name:k};});
+    }catch(e){tabs=null;}
   }
-  if(!grids){
-    var res=await Promise.allSettled(names.map(function(n){return fetchText(id,n);}));
-    if(!res.some(function(r){return r.status==='fulfilled';})){throw res[0].reason||new Error('net');}
-    grids=res.map(function(r){return r.status==='fulfilled'?parseCSV(r.value):null;});
+  var data={summary:null,blocks:[],name:docName},anyOk=false,firstErr=null;
+  async function getTab(name){
+    if(tabs&&tabs[up(name)]){anyOk=true;return {grid:tabs[up(name)].grid,name:tabs[up(name)].name};}
+    try{var t=await fetchText(id,name);anyOk=true;return {grid:parseCSV(t),name:name};}
+    catch(e){if(!firstErr)firstErr=e;return null;}
   }
-  var data={summary:null,blocks:[],name:docName};
-  grids.forEach(function(g,i){
-    if(!g)return;
-    if(i===0){var s=parseSummary(g);if(s.rows.length||s.plan.length)data.summary=s;}
-    else{
-      var b=parseBlock(g);
-      if(b.sessions.length&&b.sessions.some(function(s){return s.ex.length;})){b.block=i;data.blocks.push(b);}
+  var sm=await getTab('MESOCICLO');
+  if(sm){var sv=parseSummary(sm.grid);if(sv.rows.length||sv.plan.length)data.summary=sv;}
+  for(var i=1;i<=NB;i++){
+    var cs=cands(i);
+    for(var k=0;k<cs.length;k++){
+      var t=await getTab(cs[k]);
+      if(!t)continue;
+      var b=parseBlock(t.grid);
+      if(b.sessions.length&&b.sessions.some(function(s){return s.ex.length;})){b.block=i;b.tab=t.name;data.blocks.push(b);break;}
     }
-  });
+  }
+  if(!anyOk)throw firstErr||new Error('net');
   if(!data.summary&&!data.blocks.length){var e=new Error('empty');e.kind='empty';throw e;}
   return data;
 }
@@ -475,8 +483,8 @@ function demoCSV(name){
   var toCSV=function(g){return g.map(function(r){return r.map(q).join(',');}).join('\n');};
   if(name==='MESOCICLO'){
     var rows=[[],[],['','CLIENTE DEMO   ·   MESOCICLO DE ESPECIALIZACIÓN   ·   HOMBRO'],[],[],['','TU PLAN'],[],[],
-      ['','MÚSCULO PRIORITARIO','','Hombro'],['','ENTRENAMIENTOS POR SEMANA','','4'],['','DURACIÓN','','4 bloques de 3 semanas'],[],
-      ['','SERIES POR SEMANA'],[],[],['','MÚSCULO','BLOQUE 1','BLOQUE 2','BLOQUE 3','BLOQUE 4'],['','SEMANAS','1-3','4-6','7-9','10-12'],
+      ['','MÚSCULO PRIORITARIO','','Hombro'],['','ENTRENAMIENTOS POR SEMANA','','4'],['','DURACIÓN','','4 mesociclos de 3 semanas'],[],
+      ['','SERIES POR SEMANA'],[],[],['','MÚSCULO','MESOCICLO 1','MESOCICLO 2','MESOCICLO 3','MESOCICLO 4'],['','SEMANAS','1-3','4-6','7-9','10-12'],
       ['','HOMBRO','12','18','24','30'],['','ESPALDA','6','6','6','4'],['','PECHO','6','6','6','4'],['','TRÍCEPS','6','6','4','4'],
       ['','BÍCEPS','6','6','4','4'],['','ABDOMINALES','6','6','4','4'],['','CUÁDRICEPS','6','4','4','4'],['','FEMORAL','6','4','4','4'],['','GEMELO','6','4','4','2'],[],
       ['','CÓMO ENTRENAR'],[],[],['','MULTIARTICULARES','','6-9 REPS · RIR 1-2'],['','MONOARTICULARES','','1.ª SERIE 7-9 · RESTO 9-14 · RIR 0'],
@@ -492,7 +500,7 @@ function demoCSV(name){
     B:[['REMO T','1-2',[57.5,55,52.5],[10,9,11]],['ELEVACIÓN DE TALÓN EN MÁQUINA','0',[90,80,80],[10,10,10]],
        ['CURL FEMORAL SENTADO EN MÁQUINA','0',[70,60,55],[10,11,11]],['CRUNCH ABDOMINAL','0',[30,25,20],[12,14,15]]]};
   var order=['A','B','A','B'],W=3,wd=2+2*4;
-  var grid=[[],[],['','CLIENTE DEMO   ·   BLOQUE '+b+'   ·   HOMBRO '+(b===1?12:18)+' SERIES/SEMANA   ·   3 SEMANAS'],[],[],[]];
+  var grid=[[],[],['','CLIENTE DEMO   ·   MESOCICLO '+b+'   ·   HOMBRO '+(b===1?12:18)+' SERIES/SEMANA   ·   3 SEMANAS'],[],[],[]];
   var set=function(r,c,v){while(grid.length<=r)grid.push([]);while(grid[r].length<=c)grid[r].push('');grid[r][c]=v;};
   order.forEach(function(t,si){
     var c0=1+si*(wd+2);set(5,c0,'SESIÓN '+(si+1)+'  ·  '+t);
@@ -630,10 +638,12 @@ function buildSeq(){
   S.data.blocks.forEach(function(b){for(var w=1;w<=b.nweeks;w++)b.sessions.forEach(function(s){
     var c=sessionCounts(b,s,w);out.push({b:b,w:w,s:s,tot:c.tot,done:c.done,skip:c.skip,fin:c.skip||c.tot===0||c.done===c.tot});
   });});
+  var cw=null;
+  out.forEach(function(it){if(!cw&&!it.fin&&!it.skip)cw=it;});   /* primera sesión sin hacer: marca la semana en curso */
   out.forEach(function(it){
     if(it.skip)it.state='skip';
     else if(it.fin)it.state='done';
-    else if(FREE)it.state='open';
+    else if(FREE||(cw&&it.b.block===cw.b.block&&it.w===cw.w)){it.state='open';found=true;}
     else if(!found){it.state='current';found=true;}
     else it.state='locked';
   });
@@ -715,23 +725,23 @@ function renderHome(){
   var h='<header><img class="logo" data-logo alt="Enrique Rubio"><div class="hello">Mi entrenamiento</div><h1 class="cl">'+esc(client||'Bienvenido')+'</h1><div class="obar"></div>';
   if(s&&s.muscle)h+='<p class="sub">Especialización en '+esc(title(s.muscle))+'</p>';
   h+='<div class="status load" id="status"><span class="dot"></span><span id="stt"></span></div></header>';
-  h+='<p class="intro" style="margin-top:24px">'+(FREE?'Modo libre: todas las sesiones están abiertas.':'Completa cada sesión en orden para desbloquear la siguiente.')+'</p>';
+  h+='<p class="intro" style="margin-top:24px">'+(FREE?'Modo libre: todas las sesiones están abiertas.':'Puedes hacer las sesiones de la semana en el orden que quieras. La siguiente semana se desbloquea al completarlas todas.')+'</p>';
   h+='<div class="progrow"><b>Progreso</b><span>'+dn+' / '+tot+' sesiones'+(sk0?' · '+sk0+(sk0===1?' no realizada':' no realizadas'):'')+'</span></div><div class="pbar"><i style="width:'+pc+'%"></i></div>';
   d.blocks.forEach(function(b){
     var st=blockStats(b),a=(b.block-1)*b.nweeks+1,z=b.block*b.nweeks,pp=st.tot?Math.round(100*(st.done+st.skip)/st.tot):0;
     var act=st.state==='locked'?IC.lock+'<span>Bloqueado</span>':(st.state==='done'?IC.ok+'<span>Completado</span>':IC.play+'<span>'+(st.done?'Continuar':'Empezar')+'</span>');
     h+='<button class="bcard '+st.state+'"'+(st.state==='locked'?'':' data-go="b'+b.block+'"')+'><div class="bnum">'+b.block+'</div>'+
-      '<div><div class="bn">Bloque '+b.block+'</div><div class="bi">'+esc(blockLine(b))+'</div><div class="bw">Semana '+a+'-'+z+'</div>'+
+      '<div><div class="bn">Mesociclo '+b.block+'</div><div class="bi">'+esc(blockLine(b))+'</div><div class="bw">Semana '+a+'-'+z+'</div>'+
       '<div class="bprog"><i style="width:'+pp+'%"></i></div><div class="bcount">'+st.done+'/'+st.tot+' sesiones'+(st.skip?' · '+st.skip+(st.skip===1?' no realizada':' no realizadas'):'')+'</div></div><div class="bact">'+act+'</div></button>';
   });
-  if(!d.blocks.length)h+='<div class="msg"><b>Sin bloques</b>Todavía no hay ningún bloque en la hoja.</div>';
+  if(!d.blocks.length)h+='<div class="msg"><b>Sin mesociclos</b>Todavía no hay ningún mesociclo en la hoja.</div>';
   if(d.summary)h+='<button class="sc" data-go="resumen" style="margin-top:22px;width:100%"><div class="sn" style="font-size:28px">Resumen del plan</div><div class="si">Series por semana y cómo entrenar</div></button>';
   return h;
 }
 
 function renderBlock(b){
-  var st=blockStats(b),h='<button class="back2" data-go="">← Bloques</button>';
-  h+='<div class="shd"><h2>Bloque '+b.block+'</h2></div><div class="bi" style="margin:-4px 0 6px">'+esc(blockLine(b))+'</div>';
+  var st=blockStats(b),h='<button class="back2" data-go="">← Mesociclos</button>';
+  h+='<div class="shd"><h2>Mesociclo '+b.block+'</h2></div><div class="bi" style="margin:-4px 0 6px">'+esc(blockLine(b))+'</div>';
   for(var w=1;w<=b.nweeks;w++){
     h+='<div class="wkh">Semana '+((b.block-1)*b.nweeks+w)+'</div><div class="sgrid">';
     b.sessions.forEach(function(s){
@@ -749,8 +759,8 @@ function renderBlock(b){
 function renderSession(b,s,w){
   var wi=w-1,r=rules(),pri=priorityMuscle(),c=sessionCounts(b,s,w);
   var abs=(b.block-1)*b.nweeks+w;
-  var h='<button class="back2" data-go="b'+b.block+'">← Bloque '+b.block+'</button>';
-  h+='<div class="shd"><h2>Bloque '+b.block+' · Semana '+abs+'</h2><span>Sesión '+s.n+(s.t?' · '+esc(s.t):'')+'</span></div>';
+  var h='<button class="back2" data-go="b'+b.block+'">← Mesociclo '+b.block+'</button>';
+  h+='<div class="shd"><h2>Mesociclo '+b.block+' · Semana '+abs+'</h2><span>Sesión '+s.n+(s.t?' · '+esc(s.t):'')+'</span></div>';
   h+='<div class="pbar"><i id="pf2" style="width:'+(c.tot?Math.round(100*c.done/c.tot):0)+'%"></i></div>';
   h+='<div class="warm">🔥 '+esc(warmText())+'</div>';
   if(!s.ex.length)h+='<div class="msg"><b>Sin ejercicios</b>Esta sesión todavía está vacía.</div>';
@@ -779,8 +789,8 @@ function canRedo(b,s,w){
 }
 function renderSkipped(b,s,w){
   var abs=(b.block-1)*b.nweeks+w,redo=canRedo(b,s,w)&&canWrite();
-  var h='<button class="back2" data-go="b'+b.block+'">← Bloque '+b.block+'</button>';
-  h+='<div class="shd"><h2>Bloque '+b.block+' · Semana '+abs+'</h2><span>Sesión '+s.n+(s.t?' · '+esc(s.t):'')+'</span></div>';
+  var h='<button class="back2" data-go="b'+b.block+'">← Mesociclo '+b.block+'</button>';
+  h+='<div class="shd"><h2>Mesociclo '+b.block+' · Semana '+abs+'</h2><span>Sesión '+s.n+(s.t?' · '+esc(s.t):'')+'</span></div>';
   h+='<div class="skipcard">'+IC.skip+'<h3>Sesión no realizada</h3><p>'+(redo?'Se ha marcado como no realizada y no cuenta como hecha. Si te has equivocado, puedes rehacerla.':'Se ha marcado como no realizada y no cuenta como hecha. Ya has avanzado a la siguiente sesión, así que no se puede rehacer.')+'</p>'+(redo?'<button class="btn" data-redo="1">Rehacer esta sesión</button>':'')+'</div>';
   return h;
 }
@@ -792,7 +802,7 @@ function renderBar(b,s,w){
 }
 
 function renderSummaryScreen(s){
-  return '<button class="back2" data-go="">← Bloques</button><div class="shd"><h2>Resumen</h2></div>'+renderSummary(s);
+  return '<button class="back2" data-go="">← Mesociclos</button><div class="shd"><h2>Resumen</h2></div>'+renderSummary(s);
 }
 function renderSummary(s){
   var h='';
@@ -800,7 +810,7 @@ function renderSummary(s){
   if(s.rows.length){
     var cur=S.seq.filter(function(i){return i.state==='current'||i.state==='open';})[0],cb=cur?cur.b.block:0,pri=priorityMuscle();
     h+='<div class="card"><div class="ban">Series por semana</div><div style="overflow-x:auto"><table><tr><th>Músculo</th>'+
-      s.head.map(function(x,i){return '<th'+(i+1===cb?' class="cur"':'')+'>'+esc(x.replace(/BLOQUE\s*/i,'Bloque '))+'</th>';}).join('')+'</tr>';
+      s.head.map(function(x,i){return '<th'+(i+1===cb?' class="cur"':'')+'>'+esc(x.replace(/(?:BLOQUE|MESOCICLO)\s*/i,'Mesociclo '))+'</th>';}).join('')+'</tr>';
     if(s.weeks.length)h+='<tr class="sub2"><td>Semanas</td>'+s.weeks.map(function(x){return '<td>'+esc(x)+'</td>';}).join('')+'</tr>';
     s.rows.forEach(function(r){
       var n=norm(r[0]),isP=pri.indexOf(n==='ABS'?'ABDOMINALES':n)>-1;
@@ -892,7 +902,7 @@ async function flushAll(){
         entries.push(o);sent.push({k:k,w:d.w,r:d.r,e:e,si:+p[4],wk:wk});
       });
       if(!entries.length)continue;
-      await postWrite({sheetId:SHEET_ID,sheet:'BLOQUE '+b.block,session:s.n,week:'S'+wk,entries:entries});
+      await postWrite({sheetId:SHEET_ID,sheet:b.tab||('MESOCICLO '+b.block),session:s.n,week:'S'+wk,entries:entries});
       sent.forEach(function(x){
         var wkd=x.e.weeks[x.wk-1],st=wkd&&wkd.sets[x.si],d=S.draft[x.k];
         if(st){if(x.w!==undefined)st.w=x.w;if(x.r!==undefined)st.r=x.r;}
@@ -1037,7 +1047,7 @@ function collect(c){
   return out;
 }
 function textSummary(c){
-  var wi=c.w-1,L=['Sesión '+c.s.n+(c.s.t?' · '+c.s.t:'')+' · Bloque '+c.b.block+' · Semana '+((c.b.block-1)*c.b.nweeks+c.w)];
+  var wi=c.w-1,L=['Sesión '+c.s.n+(c.s.t?' · '+c.s.t:'')+' · Mesociclo '+c.b.block+' · Semana '+((c.b.block-1)*c.b.nweeks+c.w)];
   c.s.ex.forEach(function(e){
     var wk=e.weeks[wi];if(!wk)return;
     L.push(e.n+' '+e.name+': '+wk.sets.map(function(x,k){return (fv(c.b.block,c.s.n,c.w,e,k,'w',x.w)||'–')+' kg × '+(fv(c.b.block,c.s.n,c.w,e,k,'r',x.r)||'–');}).join(' | '));
@@ -1046,7 +1056,7 @@ function textSummary(c){
 }
 function showDone(icon,h,p,extra){
   var d=document.createElement('div');d.id='done';
-  d.innerHTML='<div style="max-width:420px;width:100%"><div class="tick">'+icon+'</div><h2>'+h+'</h2><p>'+p+'</p>'+(extra||'')+'<button class="btn" id="doneBtn">Volver al bloque</button></div>';
+  d.innerHTML='<div style="max-width:420px;width:100%"><div class="tick">'+icon+'</div><h2>'+h+'</h2><p>'+p+'</p>'+(extra||'')+'<button class="btn" id="doneBtn">Volver al mesociclo</button></div>';
   document.body.appendChild(d);
   $('doneBtn').addEventListener('click',function(){d.remove();var c=ctx();go(c?'b'+c.b.block:'');});
 }
@@ -1134,7 +1144,7 @@ async function refresh(){
       S.ok=false;
       if(!S.data){
         $('screen').innerHTML='<div class="msg" style="margin-top:60px"><b>No puedo leer la hoja</b>'+
-          (e&&e.kind==='empty'?'La hoja se ha leído pero no encuentro las pestañas MESOCICLO ni BLOQUE 1…':'Pide a tu entrenador que la comparta como<br>«Cualquier persona con el enlace · Lector».')+'</div>';
+          (e&&e.kind==='empty'?'La hoja se ha leído pero no encuentro las pestañas MESOCICLO y MESOCICLO 1…':'Pide a tu entrenador que la comparta como<br>«Cualquier persona con el enlace · Lector».')+'</div>';
       }
     }
   }
@@ -1190,9 +1200,9 @@ function startSetup(){
     var link=base+'?s='+id+(wid?'&w='+wid:''),msg;
     try{
       var d=await loadAll(id);
-      msg='<div class="ok"><b>Hoja leída correctamente</b> · '+d.blocks.length+' bloque'+(d.blocks.length===1?'':'s')+(d.summary?' + resumen':'')+'.'+(wid?'':'<br><span style="color:#e0a030">Sin enlace de script: el cliente podrá copiar sus datos, pero no enviarlos a la hoja.</span>')+'<div class="linkbox" id="lk">'+esc(link)+'</div><div class="btns"><button class="btn ghost" id="cp">Copiar enlace</button><a class="btn ghost" href="'+esc(link)+'" style="text-decoration:none" target="_blank" rel="noopener">Abrir</a></div></div>';
+      msg='<div class="ok"><b>Hoja leída correctamente</b> · '+d.blocks.length+' mesociclo'+(d.blocks.length===1?'':'s')+(d.summary?' + resumen':'')+'.'+(wid?'':'<br><span style="color:#e0a030">Sin enlace de script: el cliente podrá copiar sus datos, pero no enviarlos a la hoja.</span>')+'<div class="linkbox" id="lk">'+esc(link)+'</div><div class="btns"><button class="btn ghost" id="cp">Copiar enlace</button><a class="btn ghost" href="'+esc(link)+'" style="text-decoration:none" target="_blank" rel="noopener">Abrir</a></div></div>';
     }catch(e){
-      msg='<div class="bad"><b>No he podido leer la hoja.</b> Comprueba que está compartida con «Cualquier persona con el enlace» como Lector y que las pestañas se llaman MESOCICLO y BLOQUE 1….<div class="linkbox" id="lk">'+esc(link)+'</div></div>';
+      msg='<div class="bad"><b>No he podido leer la hoja.</b> Comprueba que está compartida con «Cualquier persona con el enlace» como Lector y que las pestañas se llaman MESOCICLO y MESOCICLO 1….<div class="linkbox" id="lk">'+esc(link)+'</div></div>';
     }
     res.innerHTML=msg;
     var cp=$('cp');
