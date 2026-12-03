@@ -254,6 +254,7 @@ footer .cn{text-transform:uppercase}
 
 .exrule{font-size:13px;color:var(--acc);margin-top:3px;letter-spacing:.02em}
 
+
 </style>
 </head>
 <body>
@@ -303,7 +304,7 @@ footer .cn{text-transform:uppercase}
 <div id="app" class="hide">
   <div class="wrap" id="screen"></div>
   <div class="bar hide" id="bar"></div>
-  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 29 · 03/12 23:05</span></footer></div>
+  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 31 · 03/12 23:15</span></footer></div>
   <div id="toast"></div>
 </div>
 
@@ -755,7 +756,7 @@ function renderSession(b,s,w){
   if(!s.ex.length)h+='<div class="msg"><b>Sin ejercicios</b>Esta sesión todavía está vacía.</div>';
   s.ex.forEach(function(e){
     var wk=e.weeks[wi],mus=muscleOf(e.name),isPri=mus&&pri.indexOf(norm(mus))>-1;
-    h+='<div class="ex2'+(isPri?' pri':'')+'"><div class="exh2"><div class="exn">'+esc(e.n)+'</div><div>'+(mus?'<div class="mus">'+esc(mus)+'</div>':'')+'<div class="exname2">'+esc(sentence(e.name))+'</div>'+(ruleText(e)?'<div class="exrule">'+esc(ruleText(e))+'</div>':'')+'</div><button class="progbtn" data-prog="'+esc(e.name)+'" aria-label="Ver progreso">'+IC.chart+'</button></div>';
+    h+='<div class="ex2'+(isPri?' pri':'')+'"><div class="exh2"><div class="exn">'+esc(e.n)+'</div><div>'+(mus?'<div class="mus">'+esc(mus)+'</div>':'')+'<div class="exname2">'+esc(sentence(e.name))+'</div>'+'</div><button class="progbtn" data-prog="'+esc(e.name)+'" aria-label="Ver progreso">'+IC.chart+'</button></div>';
     h+='<div class="th"><span></span><span>Peso (kg)</span><span>Reps</span><span></span></div>';
     (wk?wk.sets:[]).forEach(function(x,k){
       var wv=fv(b.block,s.n,w,e,k,'w',x.w),rv=fv(b.block,s.n,w,e,k,'r',x.r);
