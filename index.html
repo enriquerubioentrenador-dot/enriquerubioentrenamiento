@@ -252,6 +252,8 @@ footer .cn{text-transform:uppercase}
 .pmempty{color:#bbb;font-size:16px;line-height:1.5}
 
 
+.exrule{font-size:13px;color:var(--acc);margin-top:3px;letter-spacing:.02em}
+
 </style>
 </head>
 <body>
@@ -301,7 +303,7 @@ footer .cn{text-transform:uppercase}
 <div id="app" class="hide">
   <div class="wrap" id="screen"></div>
   <div class="bar hide" id="bar"></div>
-  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 27 · 30/11 23:30</span></footer></div>
+  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 29 · 03/12 23:05</span></footer></div>
   <div id="toast"></div>
 </div>
 
@@ -595,16 +597,20 @@ function warmText(){
   var r=rules();
   return 'Calentamiento: '+r.w1+(r.w2?', '+(norm(r.w2).indexOf('SIN DESCANSO')===0?'sin descanso entre ellas':r.w2.toLowerCase()):'')+'.';
 }
-var OWN_DEF=['CURL PREDICADOR','ELEVACION LATERAL','ELEVACIONES LATERALES','CURL FEMORAL SENTADO'];
-function ownRange(e,r){
-  var n=norm(e.name),hit=OWN_DEF.some(function(x){return n.indexOf(x)>-1;})||r.own.some(function(x){
-    var a=x.split(' ').filter(function(t){return t.length>3;}),inc=a.filter(function(t){return n.indexOf(t.replace(/S$/,''))>-1;}).length;
-    return a.length>0&&inc/a.length>=0.8;});
-  return hit?r.ownRange:null;
+/* Rango de repeticiones por tipo de ejercicio (doble progresión: al llegar a «up» se sube el peso) */
+function repScheme(e){
+  if(!e||!e.rir)return null;
+  if(e.rir!=='0')return {lo:8,hi:12,up:13};                                   /* multiarticular */
+  var n=norm(e.name);
+  var brusco=/\bCURL\b/.test(n)&&n.indexOf('FEMORAL')<0||/ELEVACION(ES)? (LATERAL|UNILATERAL)|LATERALES/.test(n);
+  return brusco?{lo:12,hi:20,up:21}:{lo:10,hi:15,up:16};                       /* mono con escalón brusco / mono en máquina */
 }
 function targetText(e,k,r){
-  return e.rir?'RIR '+e.rir:'';
+  if(!e.rir)return '';
+  var sc=repScheme(e);
+  return (sc?sc.lo+'-'+sc.hi+' reps · ':'')+'RIR '+e.rir;
 }
+function ruleText(e){var sc=repScheme(e);return sc?'Sube el peso al llegar a '+sc.up+' reps':'';}
 
 /* ---------- Estado: qué está hecho y qué está bloqueado ---------- */
 function fv(b,s,w,e,k,f,sheetVal){
@@ -749,7 +755,7 @@ function renderSession(b,s,w){
   if(!s.ex.length)h+='<div class="msg"><b>Sin ejercicios</b>Esta sesión todavía está vacía.</div>';
   s.ex.forEach(function(e){
     var wk=e.weeks[wi],mus=muscleOf(e.name),isPri=mus&&pri.indexOf(norm(mus))>-1;
-    h+='<div class="ex2'+(isPri?' pri':'')+'"><div class="exh2"><div class="exn">'+esc(e.n)+'</div><div>'+(mus?'<div class="mus">'+esc(mus)+'</div>':'')+'<div class="exname2">'+esc(sentence(e.name))+'</div></div><button class="progbtn" data-prog="'+esc(e.name)+'" aria-label="Ver progreso">'+IC.chart+'</button></div>';
+    h+='<div class="ex2'+(isPri?' pri':'')+'"><div class="exh2"><div class="exn">'+esc(e.n)+'</div><div>'+(mus?'<div class="mus">'+esc(mus)+'</div>':'')+'<div class="exname2">'+esc(sentence(e.name))+'</div>'+(ruleText(e)?'<div class="exrule">'+esc(ruleText(e))+'</div>':'')+'</div><button class="progbtn" data-prog="'+esc(e.name)+'" aria-label="Ver progreso">'+IC.chart+'</button></div>';
     h+='<div class="th"><span></span><span>Peso (kg)</span><span>Reps</span><span></span></div>';
     (wk?wk.sets:[]).forEach(function(x,k){
       var wv=fv(b.block,s.n,w,e,k,'w',x.w),rv=fv(b.block,s.n,w,e,k,'r',x.r);
