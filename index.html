@@ -328,7 +328,7 @@ footer .cn{text-transform:uppercase}
 <div id="app" class="hide">
   <div class="wrap" id="screen"></div>
   <div class="bar hide" id="bar"></div>
-  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 36 · 06/12 16:45</span></footer></div>
+  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 37 · 06/12 17:25</span></footer></div>
   <div id="toast"></div>
 </div>
 
@@ -477,7 +477,15 @@ async function loadAll(id){
     try{var t=await fetchText(id,name);anyOk=true;return {grid:parseCSV(t),name:name};}
     catch(e){if(!firstErr)firstErr=e;return null;}
   }
-  var pm=await getTab('PORTADA');
+  /* La portada se lee por exportación CSV: la lectura normal de Google deja en blanco los textos de una columna con muchos números */
+  var pm=null;
+  if(!DEMO&&!tabs){
+    try{
+      var rx=await fetch('https://docs.google.com/spreadsheets/d/'+id+'/export?format=csv&_='+Date.now(),{cache:'no-store'});
+      if(rx.ok){var tx=await rx.text();if(!/^\s*</.test(tx)){var gx=parseCSV(tx);if(gx.some(function(r){return norm(r[1])==='TU PLAN';})){anyOk=true;pm={grid:gx,name:'PORTADA'};}}}
+    }catch(e){}
+  }
+  if(!pm)pm=await getTab('PORTADA');
   if(pm){var pv=parseSummary(pm.grid);if(pv.rows.length||pv.plan.length)data.summary=pv;}
   var sm=await getTab('MESOCICLO');
   if(sm&&!data.summary){var sv=parseSummary(sm.grid);if(sv.rows.length||sv.plan.length)data.summary=sv;}
