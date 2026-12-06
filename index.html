@@ -304,7 +304,7 @@ footer .cn{text-transform:uppercase}
 <div id="app" class="hide">
   <div class="wrap" id="screen"></div>
   <div class="bar hide" id="bar"></div>
-  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 33 · 03/12 23:40</span></footer></div>
+  <div class="wrap"><footer><span class="cn">ENRIQUE RUBIO</span> · Entrenamiento online<br><span style="font-size:10.5px;opacity:.7">versión 34 · 06/12 16:35</span></footer></div>
   <div id="toast"></div>
 </div>
 
@@ -342,7 +342,7 @@ function parseBlock(g){
   for(var r=0;r<g.length&&bannerRow<0;r++){
     for(var c=0;c<g[r].length;c++){
       var t=clean(g[r][c]);
-      if(/(BLOQUE|MESOCICLO)\s*\d/i.test(t)&&t.indexOf('·')>-1){bannerRow=r;banner=t;break;}
+      if(/(BLOQUE|MESOCICLO)\s*(\d|·)/i.test(t)&&t.indexOf('·')>-1){bannerRow=r;banner=t;break;}
     }
   }
   var parts=banner.split('·').map(clean).filter(Boolean);
@@ -464,6 +464,7 @@ async function loadAll(id){
       if(b.sessions.length&&b.sessions.some(function(s){return s.ex.length;})){b.block=i;b.tab=t.name;data.blocks.push(b);break;}
     }
   }
+  if(!data.blocks.length&&sm){var sb=parseBlock(sm.grid);if(sb.sessions.length&&sb.sessions.some(function(s){return s.ex.length;})){sb.block=1;sb.tab=sm.name;data.blocks.push(sb);}}
   if(!anyOk)throw firstErr||new Error('net');
   if(!data.summary&&!data.blocks.length){var e=new Error('empty');e.kind='empty';throw e;}
   return data;
